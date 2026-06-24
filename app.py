@@ -9,7 +9,7 @@ app = Flask(__name__)
 # Configuration
 app.config['UPLOAD_FOLDER'] = 'static/uploads'
 app.config['MUSIC_FOLDER'] = 'static/music'
-app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB
+app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 ALLOWED_MUSIC_EXTENSIONS = {'mp3', 'wav', 'ogg', 'm4a'}
 
@@ -60,7 +60,6 @@ def index():
     love_message = ""
     music_url = None
     
-    # Load saved data
     saved_data = load_saved_data()
     if saved_data:
         photos = saved_data.get('photos', [])
@@ -68,19 +67,17 @@ def index():
         music_url = saved_data.get('music_url')
     
     if request.method == 'POST':
-        # Handle date
         if 'start_date' in request.form:
             start_date_str = request.form.get('start_date')
             if start_date_str:
                 try:
                     start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date()
                     monthsary_data = calculate_monthsary(start_date)
-                    message = f"🎉 Happy {monthsary_data['months']}th Monthsary! 🎉"
+                    message = f"🎉 Happy {monthsary_data['months']}st Monthsary! 🎉"
                     save_data({'start_date': start_date_str})
                 except Exception as e:
                     message = f"Error: {str(e)}"
         
-        # Handle love message
         if 'love_message' in request.form:
             love_message = request.form.get('love_message', '').strip()
             if love_message:
@@ -89,7 +86,6 @@ def index():
                 saved_data = load_saved_data()
                 love_message = saved_data.get('love_message', '')
         
-        # Handle photo uploads
         if 'photos' in request.files:
             files = request.files.getlist('photos')
             uploaded_count = 0
@@ -117,28 +113,29 @@ def index():
             else:
                 message = "❌ No valid photos uploaded."
         
-        # Handle music upload
         if 'music' in request.files:
             file = request.files['music']
-            if file and file.filename != '' and allowed_file(file.filename, ALLOWED_MUSIC_EXTENSIONS):
-                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                filename = secure_filename(f"music_{timestamp}_{file.filename}")
-                filepath = os.path.join(app.config['MUSIC_FOLDER'], filename)
-                file.save(filepath)
-                
-                music_url = url_for('static', filename=f'music/{filename}')
-                save_data({'music_url': music_url})
-                message = "🎵 Music uploaded successfully!"
-            elif file and file.filename != '':
-                message = "❌ Please upload MP3, WAV, OGG, or M4A"
+            if file and file.filename != '':
+                if allowed_file(file.filename, ALLOWED_MUSIC_EXTENSIONS):
+                    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+                    filename = secure_filename(f"music_{timestamp}_{file.filename}")
+                    filepath = os.path.join(app.config['MUSIC_FOLDER'], filename)
+                    file.save(filepath)
+                    
+                    music_url = url_for('static', filename=f'music/{filename}')
+                    save_data({'music_url': music_url})
+                    message = "✅ Music uploaded successfully!"
+                else:
+                    message = "❌ Please upload MP3, WAV, OGG, or M4A"
+            else:
+                message = "❌ No file selected"
     
-    # Load saved date
     saved_date = load_saved_data().get('start_date')
     if saved_date and not monthsary_data:
         try:
             start_date = datetime.strptime(saved_date, '%Y-%m-%d').date()
             monthsary_data = calculate_monthsary(start_date)
-            message = f"🎉 Happy {monthsary_data['months']}th Monthsary! 🎉"
+            message = f"🎉 Happy {monthsary_data['months']}st Monthsary! 🎉"
         except:
             pass
     
@@ -149,27 +146,6 @@ def index():
                          photos=photos,
                          love_message=love_message,
                          music_url=music_url)
-
-@app.route('/delete_photo/<int:photo_index>', methods=['POST'])
-def delete_photo(photo_index):
-    saved_data = load_saved_data()
-    photos = saved_data.get('photos', [])
-    
-    if 0 <= photo_index < len(photos):
-        photo_url = photos[photo_index]
-        filename = photo_url.split('/')[-1]
-        filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-        try:
-            if os.path.exists(filepath):
-                os.remove(filepath)
-        except:
-            pass
-        
-        photos.pop(photo_index)
-        save_data({'photos': photos})
-        return jsonify({'success': True})
-    
-    return jsonify({'success': False})
 
 @app.route('/clear_photos', methods=['POST'])
 def clear_photos():
@@ -191,7 +167,6 @@ def clear_photos():
 @app.route('/reset', methods=['POST'])
 def reset_data():
     try:
-        # Delete photos
         for file in os.listdir(app.config['UPLOAD_FOLDER']):
             file_path = os.path.join(app.config['UPLOAD_FOLDER'], file)
             try:
@@ -200,7 +175,6 @@ def reset_data():
             except:
                 pass
         
-        # Delete music
         for file in os.listdir(app.config['MUSIC_FOLDER']):
             file_path = os.path.join(app.config['MUSIC_FOLDER'], file)
             try:
@@ -234,4 +208,5 @@ def load_saved_data():
         return {}
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host='0.0.0.0', port=port, debug=False)
